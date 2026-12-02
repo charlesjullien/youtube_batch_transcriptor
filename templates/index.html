@@ -269,7 +269,11 @@
     }
 
     function sourceLabel(source, language) {
-      const kind = source === "manual" ? "sous-titres manuels" : "sous-titres automatiques";
+      const kind = source === "manual"
+        ? "sous-titres manuels"
+        : source === "whisper"
+          ? "transcription locale"
+          : "sous-titres automatiques";
       return language ? `${kind} · ${language}` : kind;
     }
 
@@ -553,15 +557,19 @@
     }
 
     function progressLabel(job) {
-      if (job.phase === "listing" || !job.total) return "Lecture du lien…";
+      const percent = Number.isInteger(job.percent) ? `${job.percent} % — ` : "";
+      const detail = job.detail || (job.phase === "listing" ? "Lecture du lien" : "");
+      const place = job.total ? ` — vidéo ${job.index || 0} sur ${job.total}` : "";
       const title = job.video_title ? ` — ${job.video_title}` : "";
-      return `Vidéo ${job.index || 0} sur ${job.total}${title}`;
+      return `${percent}${detail}${place}${title}`;
     }
 
     async function pollJob(jobId) {
       const response = await fetch(`/api/jobs/${jobId}`);
       const job = await response.json();
-      const value = job.total ? Math.round((100 * (job.index || 0)) / job.total) : (job.phase === "listing" ? 5 : 0);
+      const value = Number.isInteger(job.percent)
+        ? job.percent
+        : (job.total ? Math.round((100 * (job.index || 0)) / job.total) : 0);
       for (const prefix of document.querySelectorAll("#home, #workspace")) {
         const id = prefix.id === "home" ? "home" : "side";
         showProgress(id, job.status === "running", job.status === "done" ? 100 : value, progressLabel(job));

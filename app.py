@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import uuid
 from pathlib import Path
@@ -12,6 +13,7 @@ from extract import (
     ExtractError,
     extract_playlist,
     list_saved_playlists,
+    public_error,
     read_manifest,
     read_video,
     rewrite_transcripts,
@@ -20,6 +22,23 @@ from extract import (
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
+_log_lines: dict[str, str] = {}
+
+
+def _log_job(job: dict) -> None:
+    percent = job.get("percent")
+    head = f"{percent} %" if isinstance(percent, int) else "…"
+    detail = job.get("detail") or ""
+    total = job.get("total") or 0
+    place = f" — vidéo {job.get('index') or 0} sur {total}" if total else ""
+    title = f" — {job['video_title']}" if job.get("video_title") else ""
+    line = f"{head} — {detail}{place}{title}"
+    if _log_lines.get(job["id"]) == line:
+        return
+    _log_lines[job["id"]] = line
+    print(line, flush=True)
+
+logging.getLogger("werkzeug").setLevel(logging.ERROR)
 
 app = Flask(__name__)
 _jobs: dict[str, dict] = {}
@@ -37,6 +56,8 @@ def _snapshot(job: dict) -> dict:
         "index": job["index"],
         "total": job["total"],
         "video_title": job["video_title"],
+        "detail": job["detail"],
+        "percent": job["percent"],
         "phase": job["phase"],
     }
 
@@ -105,6 +126,8 @@ def start_extract():
             "index": 0,
             "total": 0,
             "video_title": "",
+            "detail": "Lecture du lien",
+            "percent": 0,
             "phase": "listing",
         }
         _jobs[job["id"]] = job
@@ -128,6 +151,12 @@ def start_extract():
             elif kind == "done":
                 job["phase"] = "done"
                 job["playlist_id"] = event.get("playlist_id") or job["playlist_id"]
+                job["percent"] = 100
+            if event.get("detail"):
+                job["detail"] = event["detail"]
+            if event.get("percent") is not None:
+                job["percent"] = event["percent"]
+            _log_job(job)
 
     def run() -> None:
         global _running
@@ -140,14 +169,17 @@ def start_extract():
                 job["playlist_title"] = manifest.get("title") or ""
                 job["total"] = len(manifest.get("videos") or [])
                 job["index"] = job["total"]
+                job["percent"] = 100
+                job["detail"] = "Terminé"
+                _log_job(job)
         except ExtractError as exc:
             with _lock:
                 job["status"] = "error"
-                job["message"] = str(exc)
+                job["message"] = public_error(str(exc))
         except Exception as exc:
             with _lock:
                 job["status"] = "error"
-                job["message"] = f"Erreur inattendue : {exc}"
+                job["message"] = public_error(f"Erreur inattendue : {exc}")
         finally:
             with _lock:
                 _running = False

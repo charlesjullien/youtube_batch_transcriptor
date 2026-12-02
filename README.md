@@ -2,7 +2,7 @@
 
 Application locale : à partir du lien d’une playlist ou d’une seule vidéo, elle récupère les sous-titres YouTube (piste manuelle de préférence, sinon automatique ; français d’abord) et les découpe en passages de cinq secondes.
 
-Les vidéos sans sous-titres sont ignorées. Le dossier dans `data/` porte le nom de la playlist, ou le titre de la vidéo s’il n’y en a qu’une. Chaque vidéo y a un fichier `.txt` et un fichier `.json` à son nom.
+Les vidéos sans sous-titres sont ignorées, sauf si Whisper a été installé : dans ce cas, le son est transcrit sur l’ordinateur. Le dossier dans `data/` porte le nom de la playlist, ou le titre de la vidéo s’il n’y en a qu’une. Chaque vidéo y a un fichier `.txt` et un fichier `.json` à son nom.
 
 ## Python
 
@@ -57,6 +57,10 @@ powershell -ExecutionPolicy Bypass -File .\lancer.ps1
 ```
 
 Le script installe les dépendances au premier lancement, démarre l'application et ouvre [http://127.0.0.1:5000](http://127.0.0.1:5000). Collez le lien d'une playlist ou d'une vidéo, puis cliquez sur **Extraire les sous-titres**.
+
+Sous Linux ou macOS, `./lancer.sh` propose d’installer Whisper pour les vidéos sans sous-titres, et demande quel modèle choisir. Les bibliothèques occupent environ 400 Mo. Le modèle s’y ajoute : tiny 75 Mo, base 145 Mo, small 480 Mo, medium 1,5 Go, large-v3 3 Go. Le son reste sur l’ordinateur. Laisser la ligne vide crée `.whisper-declined` ; supprimez ce fichier pour que la question revienne.
+
+`./lancer.sh` demande ensuite s'il peut passer les cookies de session à yt-dlp, la bibliothèque qui lit les liens YouTube sur cet ordinateur. Sans un oui explicite, aucun cookie n'est lu. yt-dlp les envoie seulement à YouTube. Le fichier `.youtube-browser` contient le nom du navigateur et, si vous le donnez, le profil du compte à utiliser. Un refus crée `.youtube-browser-off`. Pour un compte secondaire, créez un profil de navigateur où seul ce compte est connecté, puis indiquez son nom.
 
 Si les fichiers existent déjà, la vidéo n’est pas retéléchargée. **Forcer la réextraction** repart de zéro.
 

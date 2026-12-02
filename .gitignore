@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 data/
+.whisper-declined
+.whisper-model
+.youtube-browser
+.youtube-browser-off
